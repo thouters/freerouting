@@ -62,3 +62,4 @@ scripts/benchmark/results/.benchmarks.json.*.tmp
 # Python bytecode and cache
 __pycache__/
 *.pyc
+result

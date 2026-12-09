@@ -123,6 +123,16 @@ Below is a comprehensive list of command-line options available in Freerouting, 
   - Provide a comma-separated list (e.g., `--router.autorouter.ignore_net_classes=GND,VCC`).
   - The autorouter will not route nets belonging to these classes.
 
+- **`--router.via_locations=[file]`**
+  Restricts vias to a fixed list of locations, for example the pre-drilled holes of a PCB blank
+  with a fixed via grid:
+  - The file has one `x y` pair per line in the coordinates and unit of the input DSN (as in its
+    `place` statements); blank lines and lines starting with `#` are skipped.
+  - The autorouter offers via candidates only on these locations and places no via elsewhere.
+  - A via the autorouter places on such a location is shove fixed: shoving and the optimizer do
+    not move it, a rip-up may still remove it. The SES output writes it as a normal via.
+  - Without this setting vias may go anywhere, as before.
+
 - **`-inc [net class names]`** (Deprecated)
   Legacy shorthand for `--router.autorouter.ignore_net_classes`. A warning is logged when it is used and it will be removed in a future release.
 
