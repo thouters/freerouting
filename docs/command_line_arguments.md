@@ -131,6 +131,9 @@ Below is a comprehensive list of command-line options available in Freerouting, 
   - The autorouter offers via candidates only on these locations and places no via elsewhere.
   - A via the autorouter places on such a location is shove fixed: shoving and the optimizer do
     not move it, a rip-up may still remove it. The SES output writes it as a normal via.
+  - A line may name via padstacks after the coordinates (`x y SMALL`, several names allowed,
+    quotes optional): only vias of those padstacks may go on that location. A line without names
+    allows every via. Unknown padstack names are logged as a warning.
   - Without this setting vias may go anywhere, as before.
 
 - **`-inc [net class names]`** (Deprecated)
