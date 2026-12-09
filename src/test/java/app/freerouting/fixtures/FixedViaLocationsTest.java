@@ -1,6 +1,7 @@
 package app.freerouting.fixtures;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -37,7 +38,11 @@ class FixedViaLocationsTest {
   @TempDir Path tempDir;
 
   private static RoutingBoard load() throws IOException {
-    RoutingBoard board = DsnTestFixtures.loadBoard("Issue1017-via-competing-goal.dsn");
+    return load("Issue1017-via-competing-goal.dsn");
+  }
+
+  private static RoutingBoard load(String fixture) throws IOException {
+    RoutingBoard board = DsnTestFixtures.loadBoard(fixture);
     board.awaitPostLoad();
     return board;
   }
@@ -129,5 +134,58 @@ class FixedViaLocationsTest {
     Via via = board.getVias().iterator().next();
     assertEquals(FixedState.UNFIXED, via.getFixedState());
     assertNotEquals(toBoard(board, 13000, 2500), via.getCenter());
+  }
+
+  /** Same board with two via padstacks, VIA (round) and SMALL (square), both usable. */
+  private static final String TWO_VIAS = "via-locations-two-vias.dsn";
+
+  @Test
+  void aNamedLocationTakesOnlyItsPadstack() throws IOException {
+    for (String padstack : new String[] {"SMALL", "VIA"}) {
+      RoutingBoard board = load(TWO_VIAS);
+      applyLocations(board, "13000 2500 " + padstack + "\n");
+      assertTrue(board.rules.isViaLocationAllowed(toBoard(board, 13000, 2500), padstack));
+
+      assertEquals(AutorouteAttemptState.ROUTED, route(board));
+
+      assertEquals(1, board.getVias().size());
+      Via via = board.getVias().iterator().next();
+      assertEquals(toBoard(board, 13000, 2500), via.getCenter());
+      assertEquals(padstack, via.getPadstack().name);
+      assertEquals(FixedState.SHOVE_FIXED, via.getFixedState());
+    }
+  }
+
+  @Test
+  void eachLocationTakesItsOwnPadstackAndUnnamedTakesAny() throws IOException {
+    RoutingBoard board = load(TWO_VIAS);
+    applyLocations(board, "13000 2500 SMALL\n13000 7500 \"VIA\"\n16000 2500\n");
+    IntPoint small = toBoard(board, 13000, 2500);
+    IntPoint round = toBoard(board, 13000, 7500);
+    IntPoint any = toBoard(board, 16000, 2500);
+    assertTrue(board.rules.isViaLocationAllowed(small, "SMALL"));
+    assertFalse(board.rules.isViaLocationAllowed(small, "VIA"));
+    assertTrue(board.rules.isViaLocationAllowed(round, "VIA"));
+    assertFalse(board.rules.isViaLocationAllowed(round, "SMALL"));
+    assertTrue(board.rules.isViaLocationAllowed(any, "VIA"));
+    assertTrue(board.rules.isViaLocationAllowed(any, "SMALL"));
+    assertFalse(board.rules.isViaLocationAllowed(toBoard(board, 14000, 2500), "SMALL"));
+
+    assertEquals(AutorouteAttemptState.ROUTED, route(board));
+    Via via = board.getVias().iterator().next();
+    String name = via.getPadstack().name;
+    IntPoint at = (IntPoint) via.getCenter();
+    assertTrue(
+        at.equals(any)
+            || (at.equals(small) && name.equals("SMALL"))
+            || (at.equals(round) && name.equals("VIA")),
+        "via " + name + " at " + at);
+  }
+
+  @Test
+  void aLocationListedWithAndWithoutANameTakesEveryVia() throws IOException {
+    RoutingBoard board = load(TWO_VIAS);
+    applyLocations(board, "13000 2500 SMALL\n13000 2500\n");
+    assertTrue(board.rules.isViaLocationAllowed(toBoard(board, 13000, 2500), "VIA"));
   }
 }

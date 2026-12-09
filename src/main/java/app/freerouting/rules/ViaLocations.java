@@ -7,14 +7,18 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * A fixed set of via locations ({@code router.via_locations}). When a board has one, the autorouter
  * places vias only at these points, for example on the pre-drilled holes of a PCB blank with a
  * fixed via grid, and a via on such a point is not moved afterwards (shove fixed). The points are
- * in board coordinates; a location matches within {@link #tolerance()}.
+ * in board coordinates; a location matches within {@link #tolerance()}. A location may name the via
+ * padstacks it takes; then only vias of those padstacks may go there (e.g. a smaller via on the
+ * landing of a connector pin). A location without names takes every via.
  */
 public final class ViaLocations implements Serializable {
 
@@ -27,6 +31,9 @@ public final class ViaLocations implements Serializable {
   private final Map<Long, List<IntPoint>> cells = new HashMap<>();
   private final List<IntPoint> points = new ArrayList<>();
 
+  /** Per location the via padstack names it takes; absent: every via. */
+  private final Map<IntPoint, Set<String>> padstackNames = new HashMap<>();
+
   /**
    * Creates the set from points in board coordinates.
    *
@@ -35,12 +42,34 @@ public final class ViaLocations implements Serializable {
    * @param cellSize the edge of a hash cell in board units, around the typical grid pitch
    */
   public ViaLocations(List<IntPoint> points, int tolerance, int cellSize) {
+    this(points, Collections.emptyMap(), tolerance, cellSize);
+  }
+
+  /**
+   * Creates the set from points in board coordinates, some restricted to named via padstacks.
+   *
+   * @param points the allowed via centres
+   * @param padstackNames per point the via padstack names it takes; a point not in the map takes
+   *     every via
+   * @param tolerance the distance in board units within which a location counts as on a point
+   * @param cellSize the edge of a hash cell in board units, around the typical grid pitch
+   */
+  public ViaLocations(
+      List<IntPoint> points,
+      Map<IntPoint, Set<String>> padstackNames,
+      int tolerance,
+      int cellSize) {
     this.tolerance = Math.max(0, tolerance);
     this.cellSize = Math.max(1, cellSize);
+    Set<IntPoint> seen = new HashSet<>();
     for (IntPoint p : points) {
+      if (!seen.add(p)) {
+        continue;
+      }
       this.points.add(p);
       this.cells.computeIfAbsent(key(cellOf(p.x), cellOf(p.y)), k -> new ArrayList<>()).add(p);
     }
+    padstackNames.forEach((p, names) -> this.padstackNames.put(p, new HashSet<>(names)));
   }
 
   private int cellOf(int coordinate) {
@@ -99,9 +128,28 @@ public final class ViaLocations implements Serializable {
     return best;
   }
 
-  /** Whether a via may have its centre at {@code location}. */
+  /** Whether a via of some padstack may have its centre at {@code location}. */
   public boolean allows(Point location) {
     return nearest(location) != null;
+  }
+
+  /**
+   * Whether a via of the padstack {@code padstackName} may have its centre at {@code location}: on
+   * an allowed location that names no padstacks or names this one.
+   */
+  public boolean allows(Point location, String padstackName) {
+    IntPoint p = nearest(location);
+    if (p == null) {
+      return false;
+    }
+    Set<String> names = this.padstackNames.get(p);
+    return names == null || names.contains(padstackName);
+  }
+
+  /** The via padstack names the location {@code p} takes, or null if it takes every via. */
+  public Set<String> padstackNames(IntPoint p) {
+    Set<String> names = this.padstackNames.get(p);
+    return names == null ? null : Collections.unmodifiableSet(names);
   }
 
   /**

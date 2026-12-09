@@ -502,7 +502,7 @@ public final class BgaEscapeCommitter {
         // Commit via first so no orphaned traces exist if via placement fails
         Via insertedVia = null;
         if (!viaAlreadyPlaced) {
-          if (!board.rules.isViaLocationAllowed(globalViaCenter)) {
+          if (!board.rules.isViaLocationAllowed(globalViaCenter, viaPadstack.name)) {
             continue; // off the fixed via locations (router.via_locations)
           }
           insertedVia =

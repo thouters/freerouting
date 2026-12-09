@@ -325,6 +325,15 @@ public class BoardRules implements Serializable {
     return this.viaLocations == null || this.viaLocations.allows(location);
   }
 
+  /**
+   * Whether a via of the padstack {@code padstackName} may have its centre at {@code location}:
+   * always without fixed via locations, otherwise only on one of them that takes this padstack.
+   */
+  public boolean isViaLocationAllowed(
+      app.freerouting.geometry.planar.Point location, String padstackName) {
+    return this.viaLocations == null || this.viaLocations.allows(location, padstackName);
+  }
+
   /** Sets the via-in-pad permissions resolved from the router settings. */
   public void setViaInPad(boolean viaInPad, boolean viaTouchingPad) {
     this.viaInPad = viaInPad;

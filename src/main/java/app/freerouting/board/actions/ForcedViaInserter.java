@@ -471,7 +471,8 @@ public final class ForcedViaInserter {
     // A via on a fixed via location (router.via_locations) may not be moved by shoving or the
     // optimizer; a rip-up may still remove it.
     FixedState fixedState =
-        board.rules.getViaLocations() != null && board.rules.isViaLocationAllowed(location)
+        board.rules.getViaLocations() != null
+                && board.rules.isViaLocationAllowed(location, viaPadstack.name)
             ? FixedState.SHOVE_FIXED
             : FixedState.UNFIXED;
     board.insertVia(

@@ -22,9 +22,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Applies board-level {@link app.freerouting.settings.RouterSettings} overrides onto a loaded
@@ -101,6 +105,9 @@ public final class BoardSettingsApplier {
     }
     Path path = Path.of(routingJob.routerSettings.viaLocationsFile.trim());
     List<IntPoint> points = new ArrayList<>();
+    Set<IntPoint> unnamed = new HashSet<>();
+    Map<IntPoint, Set<String>> names = new LinkedHashMap<>();
+    Pattern linePattern = Pattern.compile("(\\S+?)[\\s,;]+(\\S+?)(?:[\\s,;]+(.+))?");
     try {
       int lineNo = 0;
       for (String line : Files.readAllLines(path)) {
@@ -109,24 +116,46 @@ public final class BoardSettingsApplier {
         if (trimmed.isEmpty() || trimmed.startsWith("#")) {
           continue;
         }
-        String[] parts = trimmed.split("[\\s,;]+");
-        if (parts.length < 2) {
+        Matcher m = linePattern.matcher(trimmed);
+        if (!m.matches()) {
           FRLogger.warn("router.via_locations: line " + lineNo + " has no x y pair: " + line);
           continue;
         }
-        double[] dsn = {Double.parseDouble(parts[0]), Double.parseDouble(parts[1])};
-        points.add(board.communication.coordinateTransform.dsnToBoard(dsn).round());
+        double[] dsn = {Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2))};
+        IntPoint point = board.communication.coordinateTransform.dsnToBoard(dsn).round();
+        points.add(point);
+        if (m.group(3) == null) {
+          unnamed.add(point);
+          continue;
+        }
+        for (String name : m.group(3).trim().split("\\s+")) {
+          name = name.replaceAll("^\"|\"$", "");
+          if (board.library.getViaPadstack(name) == null) {
+            FRLogger.warn(
+                "router.via_locations: line " + lineNo + " names no via padstack: " + name);
+          }
+          names.computeIfAbsent(point, k -> new HashSet<>()).add(name);
+        }
       }
     } catch (IOException | NumberFormatException e) {
       throw new IllegalArgumentException(
           "Cannot read router.via_locations file '" + path + "': " + e.getMessage(), e);
     }
+    // a location also listed without a padstack name takes every via
+    names.keySet().removeAll(unnamed);
     int tolerance =
         (int) Math.max(1, Math.round(board.communication.physicalToBoard(1.0, Unit.UM)));
     int cellSize = (int) Math.max(1, Math.round(board.communication.physicalToBoard(1.0, Unit.MM)));
-    board.rules.setViaLocations(new ViaLocations(points, tolerance, cellSize));
+    ViaLocations locations = new ViaLocations(points, names, tolerance, cellSize);
+    board.rules.setViaLocations(locations);
     FRLogger.info(
-        "router.via_locations: vias only on the " + points.size() + " locations in " + path);
+        "router.via_locations: vias only on the "
+            + locations.size()
+            + " locations in "
+            + path
+            + " ("
+            + names.size()
+            + " of them for named via padstacks only)");
   }
 
   /** Applies {@code router.exact_copper} to board rules. */

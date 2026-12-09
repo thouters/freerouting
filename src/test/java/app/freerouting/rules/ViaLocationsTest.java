@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import app.freerouting.geometry.planar.IntBox;
 import app.freerouting.geometry.planar.IntPoint;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class ViaLocationsTest {
@@ -35,5 +37,20 @@ class ViaLocationsTest {
     assertEquals(2, inLeft.size());
     assertFalse(inLeft.contains(new IntPoint(1000, 0)));
     assertEquals(List.of(new IntPoint(1000, 0)), locations.inBox(right));
+  }
+
+  @Test
+  void namedLocationsTakeOnlyTheirPadstacks() {
+    IntPoint a = new IntPoint(0, 0);
+    IntPoint b = new IntPoint(1000, 0);
+    ViaLocations named = new ViaLocations(List.of(a, b, a), Map.of(b, Set.of("SMALL")), 5, 1000);
+    assertEquals(2, named.size());
+    assertTrue(named.allows(a, "VIA"));
+    assertTrue(named.allows(a, "SMALL"));
+    assertTrue(named.allows(new IntPoint(1002, 1), "SMALL"));
+    assertFalse(named.allows(b, "VIA"));
+    assertTrue(named.allows(b), "some padstack may go there");
+    assertNull(named.padstackNames(a));
+    assertEquals(Set.of("SMALL"), named.padstackNames(b));
   }
 }
