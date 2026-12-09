@@ -252,12 +252,16 @@ public class AutorouteControl {
   }
 
   /**
-   * Whether a via of {@code viaInfo} may have its drill hole at {@code location}: always, except
-   * under {@code viaTouchingPad} alone, where the hole must stay outside the own-net SMD pads it
-   * overlaps.
+   * Whether a via of {@code viaInfo} may have its drill hole at {@code location}: never off the
+   * board's fixed via locations ({@code router.via_locations}) if it has them; otherwise always,
+   * except under {@code viaTouchingPad} alone, where the hole must stay outside the own-net SMD
+   * pads it overlaps.
    */
   public boolean viaHoleAllowed(
       RoutingBoard board, ViaInfo viaInfo, Point location, int[] netNumbers) {
+    if (!board.rules.isViaLocationAllowed(location)) {
+      return false;
+    }
     return !viaTouchingPad
         || viaInPad
         || viaInfo.attachSmdAllowed()

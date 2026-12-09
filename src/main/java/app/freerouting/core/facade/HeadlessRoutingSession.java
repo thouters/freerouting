@@ -455,7 +455,11 @@ public final class HeadlessRoutingSession {
       routerSettings.applyBoardSpecificOptimizations(board);
       routerSettings.applyNetClassExclusions(board);
       applyKiCadSidecarsToBoard(job, board);
-      new BoardSettingsApplier().applyAll(board, job);
+      try {
+        new BoardSettingsApplier().applyAll(board, job);
+      } catch (IllegalArgumentException e) {
+        throw new SessionSetupException(e.getMessage(), e);
+      }
       prepareBoardConnectivity(board, routerSettings, isJsonDesign);
 
       // 5. Optional initial session (SES or KiCad JSON) import

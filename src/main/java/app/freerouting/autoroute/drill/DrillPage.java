@@ -12,14 +12,17 @@ import app.freerouting.board.searchtree.ShapeSearchTree;
 import app.freerouting.datastructures.ShapeTree.TreeEntry;
 import app.freerouting.geometry.planar.ConvexShape;
 import app.freerouting.geometry.planar.IntBox;
+import app.freerouting.geometry.planar.IntPoint;
 import app.freerouting.geometry.planar.Point;
 import app.freerouting.geometry.planar.PolylineArea;
 import app.freerouting.geometry.planar.TileShape;
 import app.freerouting.rules.Net;
+import app.freerouting.rules.ViaLocations;
 import app.freerouting.rules.ViaRule;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.LinkedList;
+import java.util.List;
 
 public class DrillPage implements ExpandableObject {
 
@@ -101,6 +104,38 @@ public class DrillPage implements ExpandableObject {
     }
   }
 
+  /**
+   * With fixed via locations ({@code router.via_locations}): one drill on every allowed location in
+   * a free piece of this page, instead of the centre of gravity, pin centre or plane-pin candidates
+   * of the piece. A location on the border of two pieces is offered once.
+   */
+  private void addFixedLocationDrills(
+      AutorouteEngine autorouteEngine,
+      TileShape[] drillShapes,
+      List<IntPoint> allowedLocations,
+      int drillFirstLayer,
+      int drillLastLayer) {
+    List<IntPoint> remaining = new LinkedList<>(allowedLocations);
+    for (TileShape currentDrillShape : drillShapes) {
+      Iterator<IntPoint> locations = remaining.iterator();
+      while (locations.hasNext()) {
+        IntPoint location = locations.next();
+        if (!currentDrillShape.contains(location)) {
+          continue;
+        }
+        locations.remove();
+        ExpansionDrill newDrill =
+            new ExpansionDrill(currentDrillShape, location, drillFirstLayer, drillLastLayer);
+        if (newDrill.calculateExpansionRooms(autorouteEngine)) {
+          this.drills.add(newDrill);
+        }
+      }
+      if (remaining.isEmpty()) {
+        return;
+      }
+    }
+  }
+
   /** Returns the drills on this page. If attachSmd, drilling to smd pins is allowed. */
   public Collection<ExpansionDrill> getDrills(AutorouteEngine autorouteEngine, boolean attachSmd) {
     return getDrills(autorouteEngine, attachSmd, true);
@@ -121,6 +156,14 @@ public class DrillPage implements ExpandableObject {
       this.attachSmdCached = attachSmd;
       this.centreOfGravityCandidateCached = centreOfGravityCandidate;
       this.drills = new LinkedList<>();
+      ViaLocations viaLocations = this.board.rules.getViaLocations();
+      List<IntPoint> allowedLocations = null;
+      if (viaLocations != null) {
+        allowedLocations = viaLocations.inBox(this.shape);
+        if (allowedLocations.isEmpty()) {
+          return this.drills;
+        }
+      }
       ShapeSearchTree searchTree = autorouteEngine.autorouteSearchTree;
       Collection<TreeEntry> overlaps = new LinkedList<>();
       searchTree.overlappingTreeEntries(this.shape, -1, overlaps);
@@ -178,6 +221,11 @@ public class DrillPage implements ExpandableObject {
       // Use the center points of these drill shapes to try making a via.
       int drillFirstLayer = 0;
       int drillLastLayer = this.board.getLayerCount() - 1;
+      if (allowedLocations != null) {
+        addFixedLocationDrills(
+            autorouteEngine, drillShapes, allowedLocations, drillFirstLayer, drillLastLayer);
+        return this.drills;
+      }
       for (int i = 0; i < drillShapes.length; i++) {
         TileShape currentDrillShape = drillShapes[i];
         Point pinCenter = null;

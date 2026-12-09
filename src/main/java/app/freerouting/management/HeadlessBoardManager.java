@@ -19,6 +19,7 @@ import app.freerouting.board.model.structure.Unit;
 import app.freerouting.board.state.BoardObservers;
 import app.freerouting.board.state.Communication;
 import app.freerouting.core.BoardFileDetails;
+import app.freerouting.core.BoardSettingsApplier;
 import app.freerouting.core.RoutingJob;
 import app.freerouting.core.scoring.BoardStatistics;
 import app.freerouting.datastructures.IdGenerator;
@@ -395,12 +396,22 @@ public class HeadlessBoardManager implements BoardManager {
     applyCopperToEdgeClearanceOverride();
     applyHoleClearanceOverride();
     applyHoleToHole();
+    applyViaLocations();
     applyExactCopperOverride();
     applyViaInPadAutoDetection();
     applyPlaneNetsOverride();
     applyPlaneAsObstacleOverride();
     applyClearanceToleranceOverride();
     applyMeanderSettingsOverride();
+  }
+
+  /** Applies {@code router.via_locations} (see {@link BoardSettingsApplier#applyViaLocations}). */
+  private void applyViaLocations() {
+    try {
+      new BoardSettingsApplier().applyViaLocations(this.board, this.routingJob);
+    } catch (IllegalArgumentException e) {
+      FRLogger.error(e.getMessage(), e);
+    }
   }
 
   private void applyHoleToHole() {
@@ -1379,6 +1390,7 @@ public class HeadlessBoardManager implements BoardManager {
       applyCopperToEdgeClearanceOverride();
       applyHoleClearanceOverride();
       applyHoleToHole();
+      applyViaLocations();
       applyExactCopperOverride();
       applyViaInPadAutoDetection();
       applyPlaneNetsOverride();

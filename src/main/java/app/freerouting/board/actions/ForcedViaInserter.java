@@ -468,13 +468,14 @@ public final class ForcedViaInserter {
         }
       }
     }
+    // A via on a fixed via location (router.via_locations) may not be moved by shoving or the
+    // optimizer; a rip-up may still remove it.
+    FixedState fixedState =
+        board.rules.getViaLocations() != null && board.rules.isViaLocationAllowed(location)
+            ? FixedState.SHOVE_FIXED
+            : FixedState.UNFIXED;
     board.insertVia(
-        viaPadstack,
-        location,
-        netNumbers,
-        viaInfo.getClearanceClassIndex(),
-        FixedState.UNFIXED,
-        attach);
+        viaPadstack, location, netNumbers, viaInfo.getClearanceClassIndex(), fixedState, attach);
     return true;
   }
 

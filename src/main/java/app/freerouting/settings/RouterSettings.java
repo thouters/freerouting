@@ -43,6 +43,15 @@ public class RouterSettings implements Serializable, Cloneable {
   public Double holeToHoleUm;
 
   /**
+   * Path of a text file with the only locations where the autorouter may place a via, one {@code x
+   * y} pair per line in the coordinates and unit of the input design (DSN). Blank lines and lines
+   * starting with {@code #} are skipped. Vias the autorouter places on these locations are shove
+   * fixed: the optimizer does not move them, a rip-up may still remove them. Unset: no restriction.
+   */
+  @SerializedName("via_locations")
+  public String viaLocationsFile;
+
+  /**
    * Clearance violation shortfall tolerance in micrometers. Clearance shortfalls (expected -
    * actual) less than or equal to this threshold are treated as floating-point
    * rounding/discretization noise rather than electrical clearance violations.
@@ -772,6 +781,7 @@ public class RouterSettings implements Serializable, Cloneable {
     result.copperToEdgeClearanceUm = this.copperToEdgeClearanceUm;
     result.holeClearanceUm = this.holeClearanceUm;
     result.holeToHoleUm = this.holeToHoleUm;
+    result.viaLocationsFile = this.viaLocationsFile;
     result.clearanceToleranceUm = this.clearanceToleranceUm;
     result.drcEpsilonUm = this.drcEpsilonUm;
     result.meanderMinAmplitudeMm = this.meanderMinAmplitudeMm;

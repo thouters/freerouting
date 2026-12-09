@@ -54,6 +54,10 @@ public class BoardRules implements Serializable {
   private Boolean exactCopper = true;
   private boolean viaInPad;
   private boolean viaTouchingPad;
+
+  /** Fixed via locations ({@code router.via_locations}); null if vias may go anywhere. */
+  private ViaLocations viaLocations;
+
   public transient double clearanceToleranceUm = 1.0;
   public transient java.util.Map<Integer, PinClearanceSource> pinClearanceSources;
 
@@ -299,6 +303,26 @@ public class BoardRules implements Serializable {
    */
   public boolean isViaTouchingPad() {
     return this.viaTouchingPad;
+  }
+
+  /**
+   * The fixed via locations ({@code router.via_locations}), or null if vias may be placed anywhere.
+   */
+  public ViaLocations getViaLocations() {
+    return this.viaLocations;
+  }
+
+  /** Sets the fixed via locations; null lifts the restriction. */
+  public void setViaLocations(ViaLocations viaLocations) {
+    this.viaLocations = viaLocations;
+  }
+
+  /**
+   * Whether a via may have its centre at {@code location}: always without fixed via locations,
+   * otherwise only on one of them.
+   */
+  public boolean isViaLocationAllowed(app.freerouting.geometry.planar.Point location) {
+    return this.viaLocations == null || this.viaLocations.allows(location);
   }
 
   /** Sets the via-in-pad permissions resolved from the router settings. */

@@ -7,14 +7,19 @@ import app.freerouting.board.model.items.ObstacleArea;
 import app.freerouting.board.model.items.Via;
 import app.freerouting.board.model.structure.Unit;
 import app.freerouting.geometry.planar.Circle;
+import app.freerouting.geometry.planar.IntPoint;
 import app.freerouting.logger.FRLogger;
 import app.freerouting.rules.CornerStyle;
 import app.freerouting.rules.DefaultItemClearanceClasses;
 import app.freerouting.rules.MeanderPatternType;
 import app.freerouting.rules.Net;
 import app.freerouting.rules.NetMeanderConstraint;
+import app.freerouting.rules.ViaLocations;
 import app.freerouting.settings.AutorouterSettings;
 import app.freerouting.settings.sources.DefaultSettings;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -53,6 +58,7 @@ public final class BoardSettingsApplier {
     applyCopperToEdgeClearanceOverride(board, routingJob);
     applyHoleClearanceOverride(board, routingJob);
     applyHoleToHole(board, routingJob);
+    applyViaLocations(board, routingJob);
     applyExactCopperOverride(board, routingJob);
     applyViaInPadAutoDetection(board, routingJob);
     applyPlaneNetsOverride(board, routingJob);
@@ -77,6 +83,50 @@ public final class BoardSettingsApplier {
     }
     board.rules.setMinHoleToHole(
         (int) Math.floor(board.communication.physicalToBoard(um, Unit.UM) + 0.5));
+  }
+
+  /**
+   * Reads {@code router.via_locations}: a text file with one {@code x y} pair per line in DSN
+   * coordinates, converted to board coordinates and stored in the board rules. Without the setting
+   * the board keeps no restriction, so routing behaves exactly as before.
+   */
+  public void applyViaLocations(RoutingBoard board, RoutingJob routingJob) {
+    if (board == null
+        || board.rules == null
+        || routingJob == null
+        || routingJob.routerSettings == null
+        || routingJob.routerSettings.viaLocationsFile == null
+        || routingJob.routerSettings.viaLocationsFile.isBlank()) {
+      return;
+    }
+    Path path = Path.of(routingJob.routerSettings.viaLocationsFile.trim());
+    List<IntPoint> points = new ArrayList<>();
+    try {
+      int lineNo = 0;
+      for (String line : Files.readAllLines(path)) {
+        lineNo++;
+        String trimmed = line.trim();
+        if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+          continue;
+        }
+        String[] parts = trimmed.split("[\\s,;]+");
+        if (parts.length < 2) {
+          FRLogger.warn("router.via_locations: line " + lineNo + " has no x y pair: " + line);
+          continue;
+        }
+        double[] dsn = {Double.parseDouble(parts[0]), Double.parseDouble(parts[1])};
+        points.add(board.communication.coordinateTransform.dsnToBoard(dsn).round());
+      }
+    } catch (IOException | NumberFormatException e) {
+      throw new IllegalArgumentException(
+          "Cannot read router.via_locations file '" + path + "': " + e.getMessage(), e);
+    }
+    int tolerance =
+        (int) Math.max(1, Math.round(board.communication.physicalToBoard(1.0, Unit.UM)));
+    int cellSize = (int) Math.max(1, Math.round(board.communication.physicalToBoard(1.0, Unit.MM)));
+    board.rules.setViaLocations(new ViaLocations(points, tolerance, cellSize));
+    FRLogger.info(
+        "router.via_locations: vias only on the " + points.size() + " locations in " + path);
   }
 
   /** Applies {@code router.exact_copper} to board rules. */
